@@ -35,7 +35,7 @@ jobs:
         shell: bash
         run: |
           cmake -S . -B build -G Ninja \
-            -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+            -DCMAKE_BUILD_TYPE=Release \
             -DENABLE_TESTS=OFF \
             -DENABLE_SCRIPTING=ON \
             -DLAF_BACKEND=skia \
@@ -45,7 +45,34 @@ jobs:
       - name: Build
         shell: bash
         run: |
-          cmake --build build --config RelWithDebInfo
+          cmake --build build --config Release
+
+      - name: Copy required Windows DLLs
+        shell: pwsh
+        run: |
+          $out = "${{ github.workspace }}\build\bin"
+
+          $dlls = @(
+            "libcrypto-3-x64.dll",
+            "libssl-3-x64.dll"
+          )
+
+          foreach ($dll in $dlls) {
+            $file = Get-ChildItem "C:\" -Filter $dll -Recurse -ErrorAction SilentlyContinue |
+              Select-Object -First 1
+
+            if ($file) {
+              Copy-Item $file.FullName $out
+              Write-Host "Copied $dll from $($file.FullName)"
+            } else {
+              Write-Warning "$dll was not found"
+            }
+          }
+
+      - name: Show final files
+        shell: pwsh
+        run: |
+          Get-ChildItem build/bin
 
       - name: Upload Aseprite
         uses: actions/upload-artifact@v4
